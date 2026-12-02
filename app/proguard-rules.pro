@@ -302,6 +302,20 @@ public static java.lang.String TABLENAME;
 -keep class org.apache.poi.hssf.** { *; }
 -keep class org.apache.poi.ss.** { *; }
 
+# POI 5.2.3 传递依赖 log4j-api 2.18.0：
+# AbstractLogger 按类名字符串反射创建 DefaultFlowMessageFactory / DefaultMessageFactory，
+# R8 会把类名和无参构造器改名或删掉，导致 InstantiationException（导出/备份时崩溃）
+-keep class org.apache.logging.log4j.** { *; }
+-keep interface org.apache.logging.log4j.** { *; }
+-dontwarn org.apache.logging.log4j.**
+
+# POI 传递依赖 commons-compress：
+# ExtraFieldUtils 静态块通过反射实例化 AsiExtraField 等 ZipExtraField 实现类，
+# R8 会删掉无参构造器，导致 RuntimeException: ... is not a concrete class
+-keep class org.apache.commons.compress.** { *; }
+-keep interface org.apache.commons.compress.** { *; }
+-dontwarn org.apache.commons.compress.**
+
 
 # base-core
 #修复com.sjl.core.entity.dto.UpdateInfoDto混淆后序列化话问题
