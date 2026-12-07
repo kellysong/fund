@@ -1,0 +1,110 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 5,
+    "identityHash": "092d0df399f9196ecb7a7f2317db9c35",
+    "entities": [
+      {
+        "tableName": "fund_info",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`fundcode` TEXT NOT NULL, `dwjz` TEXT NOT NULL, `gsz` TEXT NOT NULL, `gszzl` TEXT NOT NULL, `gztime` TEXT NOT NULL, `jzrq` TEXT NOT NULL, `name` TEXT NOT NULL, `sortId` INTEGER NOT NULL, `holdFlag` INTEGER NOT NULL DEFAULT 1, `holdMoney` REAL NOT NULL DEFAULT 0, `fundType` INTEGER NOT NULL DEFAULT 0, `createTime` INTEGER NOT NULL DEFAULT 0, `jzzzl` TEXT NOT NULL, PRIMARY KEY(`fundcode`))",
+        "fields": [
+          {
+            "fieldPath": "fundcode",
+            "columnName": "fundcode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dwjz",
+            "columnName": "dwjz",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gsz",
+            "columnName": "gsz",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gszzl",
+            "columnName": "gszzl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gztime",
+            "columnName": "gztime",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "jzrq",
+            "columnName": "jzrq",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortId",
+            "columnName": "sortId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "holdFlag",
+            "columnName": "holdFlag",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "holdMoney",
+            "columnName": "holdMoney",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "fundType",
+            "columnName": "fundType",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "createTime",
+            "columnName": "createTime",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "jzzzl",
+            "columnName": "jzzzl",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "columnNames": [
+            "fundcode"
+          ],
+          "autoGenerate": false
+        },
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '092d0df399f9196ecb7a7f2317db9c35')"
+    ]
+  }
+}

@@ -76,30 +76,41 @@
         android:paddingBottom="@dimen/dp_2"
         android:clipToPadding="false" />
 
-    <!-- Tab栏 -->
-    <com.google.android.material.tabs.TabLayout
-        android:id="@+id/tl_fund_type"
+    <!-- Tab栏 + 最右侧分组管理入口 -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="44dp"
         android:background="#FFFFFF"
-        app:tabIndicatorColor="#1677FF"
-        app:tabIndicatorHeight="@dimen/dp_1_5"
-        app:tabMode="fixed"
-        app:tabGravity="fill"
-        app:tabSelectedTextColor="#1677FF"
-        app:tabTextColor="#666666"
-        app:tabTextAppearance="@style/TabTextStyle">
+        android:orientation="horizontal">
 
-        <com.google.android.material.tabs.TabItem
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="自选" />
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/tl_fund_type"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            app:tabIndicatorColor="#1677FF"
+            app:tabIndicatorHeight="@dimen/dp_1_5"
+            app:tabMode="scrollable"
+            app:tabGravity="start"
+            app:tabSelectedTextColor="#1677FF"
+            app:tabTextColor="#666666"
+            app:tabTextAppearance="@style/TabTextStyle" />
 
-        <com.google.android.material.tabs.TabItem
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="其它" />
-    </com.google.android.material.tabs.TabLayout>
+        <View
+            android:layout_width="1dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center_vertical"
+            android:background="#EEEEEE" />
+
+        <ImageView
+            android:id="@+id/iv_group_manage"
+            android:layout_width="44dp"
+            android:layout_height="match_parent"
+            android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="分组管理"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_group_manage" />
+    </LinearLayout>
 
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipeRefreshLayout"

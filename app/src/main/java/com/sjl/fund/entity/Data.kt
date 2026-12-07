@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Ignore
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
@@ -38,7 +39,7 @@ data class FundInfo(
         @ColumnInfo(defaultValue = "0")
         var holdMoney: Double,
         /**
-         * 基金分类：0=自选，1=其他基金
+         * 基金分组ID：0=自选，1=其它（内置），>=2 为自定义分组，对应 fund_group.id
          */
         @ColumnInfo(defaultValue = "0")
         var fundType: Int,
@@ -53,6 +54,52 @@ data class FundInfo(
     var operateType: Int = 0
     var jzzzl: String = ""  // 确认净值的日涨跌幅（来自 lsjz 接口）
 }
+
+/**
+ * 基金与分组的关联关系：一只基金可属于多个分组，一条关系一行；
+ * sortId/持仓都是分组内独立的（同一基金在不同分组可有不同的持仓）
+ *
+ * @author Kelly
+ * @version 1.0.0
+ * @filename FundGroupRef
+ * @time 2026/12/07 16:55
+ */
+@Entity(
+    tableName = "fund_group_ref",
+    primaryKeys = ["fundcode", "groupId"],
+    indices = [Index("groupId"), Index("fundcode")]
+)
+data class FundGroupRef(
+    val fundcode: String,
+    val groupId: Int,
+    @ColumnInfo(defaultValue = "0")
+    var sortId: Int = 0,
+    /** 0未持有，1持有 */
+    @ColumnInfo(defaultValue = "1")
+    var holdFlag: Int = 1,
+    @ColumnInfo(defaultValue = "0")
+    var holdMoney: Double = 0.0
+)
+
+/**
+ * 基金自定义分组：0=自选，1=其它为内置分组，>=2 为用户自定义分组
+ *
+ * @author Kelly
+ * @version 1.0.0
+ * @filename FundGroup
+ * @time 2026/12/07 15:03
+ */
+@Entity(tableName = "fund_group")
+data class FundGroup(
+    /** 分组ID，与 FundInfo.fundType 对应；内置分组固定为 0/1 */
+    @PrimaryKey(autoGenerate = false)
+    var id: Int = 0,
+    /** 分组名称 */
+    var name: String = "",
+    /** 显示顺序 */
+    @ColumnInfo(defaultValue = "0")
+    var sortId: Int = 0
+)
 
 /**
  * 基金历史净值数据

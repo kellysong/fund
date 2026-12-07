@@ -9,16 +9,13 @@ import com.sjl.fund.data.FundFromDb
 import com.sjl.fund.data.FundFromSp
 import com.sjl.fund.entity.FundInfo
 import com.sjl.fund.entity.IndexData
-import com.sjl.fund.db.DaoRepository
+import com.sjl.fund.db.repository.FundInfoRepository
 import com.sjl.fund.net.ApiRepository
 import com.sjl.fund.net.IndexRepository
 import com.sjl.fund.net.RetrofitClient
 import org.json.JSONObject
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import retrofit2.await
 
@@ -38,7 +35,7 @@ class FundListViewModel2 : BaseViewModel(), FundDataSource {
      */
     private val userIntent = MutableSharedFlow<FundListIntent>()
 
-    // 当前选中Tab: 0=自选, 1=其他基金
+    // 当前选中分组ID（0=自选、1=其它为内置，>=2 为自定义分组）
     var currentFundType = 0
 
     init {
@@ -47,8 +44,13 @@ class FundListViewModel2 : BaseViewModel(), FundDataSource {
                 when (it) {
                     is FundListIntent.RefreshData -> refreshData()
                     is FundListIntent.SortData -> sortData(it.data)
-                    is FundListIntent.DeleteFund -> deleteFund(it.fundCode)
+                    is FundListIntent.DeleteFund -> deleteFund(it.fundCode, it.fundType)
                     is FundListIntent.Update -> update(it.fundInfo)
+                    is FundListIntent.MoveFund -> {
+                        deleteFund(it.fundCode, it.oldFundType)
+                        insertFund(it.newFundInfo)
+                        _viewState.emit(FundListUiState.LoadSuccess(it.newFundInfo, it.newFundInfo.fundType))
+                    }
                     is FundListIntent.SaveFundCode -> saveFundCode(
                         it.fundCode,
                         it.holdFlag,
@@ -142,13 +144,17 @@ class FundListViewModel2 : BaseViewModel(), FundDataSource {
         operateType: Int,
         name: String = ""
     ) {
+        // 名称取主表已有记录；持仓是分组内独立的，直接用本次传入的值写进该分组关联行
+        val existing = FundInfoRepository.getAnyFundInfo(fundCode)
+        val finalCreateTime = if (existing != null && existing.createTime > 0L) existing.createTime else createTime
+
         ApiRepository.getFundInfoV2(fundCode)
         .map {
             // 新浪返回为 GBK 编码，按 GBK 解码以获取正确的中文基金名称（数字字段为 ASCII，不受影响）
             val json = String(it.source().readByteArray(), charset("GBK"))
             LogUtils.i("string:${json}")
                 // 基金名称：添加时优先用搜索返回的名称，否则取数据库已有记录
-                val fundName = name.ifEmpty { DaoRepository.getFundInfo(fundCode)?.name ?: "" }
+                val fundName = name.ifEmpty { existing?.name ?: "" }
                 val fundInfo = FundInfo(
                     fundcode = fundCode,
                     name = fundName,
@@ -165,14 +171,14 @@ class FundListViewModel2 : BaseViewModel(), FundDataSource {
                 // 异常处理
                 LogUtils.e("s:${fundCode},请求异常", e)
                 if (e is HttpException && e.code() == 404) {
-                    deleteFund(fundCode)
+                    deleteFund(fundCode, fundType)
                 }
             }.collect {
                 it.sortId = sortId
                 it.holdFlag = holdFlag
                 it.holdMoney = fundMoney
                 it.fundType = fundType
-                it.createTime = createTime
+                it.createTime = finalCreateTime
                 it.operateType = operateType
                 _viewState.emit(FundListUiState.LoadSuccess(it, fundType))
                 insertFund(it)
@@ -226,11 +232,11 @@ class FundListViewModel2 : BaseViewModel(), FundDataSource {
 
 
     @Synchronized
-    override fun deleteFund(fundCode: String) {
+    override fun deleteFund(fundCode: String, fundType: Int) {
         if (TextUtils.isEmpty(fundCode)) {
             return
         }
-        fundDataSource.deleteFund(fundCode)
+        fundDataSource.deleteFund(fundCode, fundType)
 
     }
 
@@ -284,8 +290,10 @@ sealed class FundListIntent {
     object LoadIndexData : FundListIntent()
     data class SwitchTab(val fundType: Int) : FundListIntent()
     data class SortData(val data: MutableList<FundInfo>) : FundListIntent()
-    data class DeleteFund(val fundCode: String) : FundListIntent()
+    data class DeleteFund(val fundCode: String, val fundType: Int = 0) : FundListIntent()
     data class Update(val fundInfo: FundInfo) : FundListIntent()
+    /** 移动分组：删除原分组记录，再把基金写入新分组 */
+    data class MoveFund(val fundCode: String, val oldFundType: Int, val newFundInfo: FundInfo) : FundListIntent()
     data class SaveFundCode(val fundCode: String, val holdFlag: Int, val fundMoney: Double, val fundType: Int = 0, val operateType: Int = 0, val name: String = "") :
         FundListIntent()
 }

@@ -109,7 +109,7 @@ class FundListViewModel : BaseViewModel(), FundDataSource {
                     // 异常处理
                     LogUtils.e("s:${fundCode},请求异常", e)
                     if (e is HttpException && e.code() == 404) {
-                        deleteFund(fundCode)
+                        deleteFund(fundCode, 0)
                     }
                 }.collect {
                     it.sortId = sortId
@@ -138,11 +138,11 @@ class FundListViewModel : BaseViewModel(), FundDataSource {
 
 
     @Synchronized
-    override fun deleteFund(fundCode: String) {
+    override fun deleteFund(fundCode: String, fundType: Int) {
         if (TextUtils.isEmpty(fundCode)) {
             return
         }
-        fundDataSource.deleteFund(fundCode)
+        fundDataSource.deleteFund(fundCode, fundType)
 
     }
 

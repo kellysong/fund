@@ -22,9 +22,7 @@ import com.sjl.core.mvvm.BaseViewModelActivity
 import com.sjl.core.util.log.LogUtils
 import com.sjl.fund.R
 import com.sjl.fund.adapter.FundListAdapter
-import com.sjl.fund.db.DaoRepository
 import com.sjl.fund.entity.FundInfo
-import com.sjl.fund.util.BaseClickListener
 import com.sjl.fund.util.DateUtils
 import com.sjl.fund.util.MoneyUtils
 import kotlinx.android.synthetic.main.fund_list_activity.*
@@ -123,7 +121,7 @@ class FundListActivity : BaseViewModelActivity<FundListViewModel>() {
                             }
                         }).setPositiveButton("确定", object : DialogInterface.OnClickListener {
                             override fun onClick(dialog: DialogInterface, which: Int) {
-                                viewModel.deleteFund(temp.fundcode)
+                                viewModel.deleteFund(temp.fundcode, temp.fundType)
                                 createAdapter?.remove(temp)
                             }
                         })

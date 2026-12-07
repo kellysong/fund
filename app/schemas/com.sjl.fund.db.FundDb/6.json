@@ -1,0 +1,208 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 6,
+    "identityHash": "e064ae2ecce6cefc4640e7609cf9ec79",
+    "entities": [
+      {
+        "tableName": "fund_info",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`fundcode` TEXT NOT NULL, `dwjz` TEXT NOT NULL, `gsz` TEXT NOT NULL, `gszzl` TEXT NOT NULL, `gztime` TEXT NOT NULL, `jzrq` TEXT NOT NULL, `name` TEXT NOT NULL, `sortId` INTEGER NOT NULL, `holdFlag` INTEGER NOT NULL DEFAULT 1, `holdMoney` REAL NOT NULL DEFAULT 0, `fundType` INTEGER NOT NULL DEFAULT 0, `createTime` INTEGER NOT NULL DEFAULT 0, `jzzzl` TEXT NOT NULL, PRIMARY KEY(`fundcode`))",
+        "fields": [
+          {
+            "fieldPath": "fundcode",
+            "columnName": "fundcode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dwjz",
+            "columnName": "dwjz",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gsz",
+            "columnName": "gsz",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gszzl",
+            "columnName": "gszzl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gztime",
+            "columnName": "gztime",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "jzrq",
+            "columnName": "jzrq",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortId",
+            "columnName": "sortId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "holdFlag",
+            "columnName": "holdFlag",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "holdMoney",
+            "columnName": "holdMoney",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "fundType",
+            "columnName": "fundType",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "createTime",
+            "columnName": "createTime",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "jzzzl",
+            "columnName": "jzzzl",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "columnNames": [
+            "fundcode"
+          ],
+          "autoGenerate": false
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "fund_group",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `name` TEXT NOT NULL, `sortId` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortId",
+            "columnName": "sortId",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "columnNames": [
+            "id"
+          ],
+          "autoGenerate": false
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "fund_group_ref",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`fundcode` TEXT NOT NULL, `groupId` INTEGER NOT NULL, `sortId` INTEGER NOT NULL DEFAULT 0, `holdFlag` INTEGER NOT NULL DEFAULT 1, `holdMoney` REAL NOT NULL DEFAULT 0, PRIMARY KEY(`fundcode`, `groupId`))",
+        "fields": [
+          {
+            "fieldPath": "fundcode",
+            "columnName": "fundcode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortId",
+            "columnName": "sortId",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "holdFlag",
+            "columnName": "holdFlag",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "holdMoney",
+            "columnName": "holdMoney",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "columnNames": [
+            "fundcode",
+            "groupId"
+          ],
+          "autoGenerate": false
+        },
+        "indices": [
+          {
+            "name": "index_fund_group_ref_groupId",
+            "unique": false,
+            "columnNames": [
+              "groupId"
+            ],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_fund_group_ref_groupId` ON `${TABLE_NAME}` (`groupId`)"
+          },
+          {
+            "name": "index_fund_group_ref_fundcode",
+            "unique": false,
+            "columnNames": [
+              "fundcode"
+            ],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_fund_group_ref_fundcode` ON `${TABLE_NAME}` (`fundcode`)"
+          }
+        ],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e064ae2ecce6cefc4640e7609cf9ec79')"
+    ]
+  }
+}

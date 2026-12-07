@@ -26,14 +26,15 @@ interface FundDataSource {
     fun listFundInfos(): MutableList<FundInfo>?
     /**
      * 按分类查询基金列表
-     * @param fundType Int 0=自选，1=其他基金
+     * @param fundType Int 分组ID：0=自选，1=其它（内置），>=2 为自定义分组
      */
     fun listFundInfosByType(fundType: Int): MutableList<FundInfo>?
     /**
-     *
+     * 只删除指定分组里的那条基金，不影响其它分组的同一基金
      * @param fundCode String
+     * @param fundType Int 分组ID
      */
-    fun deleteFund(fundCode: String)
+    fun deleteFund(fundCode: String, fundType: Int)
 
     /**
      *

@@ -32,7 +32,7 @@ class FundFromSp : FundDataSource {
     }
 
 
-    override fun deleteFund(fundCode: String) {
+    override fun deleteFund(fundCode: String, fundType: Int) {
         val split = listFundCodeList()
         val sb = StringBuffer()
         for (s in split!!) {

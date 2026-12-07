@@ -2,12 +2,11 @@ package com.sjl.fund.util
 
 import android.content.Context
 import android.net.Uri
-import android.os.Environment
 import android.util.Log
 import androidx.core.content.FileProvider
 import com.sjl.fund.app.AppConstant
-import com.sjl.fund.db.DaoRepository
-import com.sjl.fund.entity.FundInfo
+import com.sjl.fund.db.repository.FundGroupRepository
+import com.sjl.fund.db.repository.FundInfoRepository
 import org.apache.poi.ss.usermodel.CellType
 import org.apache.poi.ss.usermodel.DataFormatter
 import org.apache.poi.ss.usermodel.WorkbookFactory
@@ -136,10 +135,11 @@ object ExcelImportHelper {
         val dir = File(AppConstant.BACKUP_DIR)
         if (!dir.exists()) dir.mkdirs()
 
-        val typeNames = mapOf(0 to "自选基金", 1 to "其他基金")
+        // 按自定义分组动态分 Sheet，分组 ID 与 FundInfo.fundType 对应
+        val typeNames = FundGroupRepository.listFundGroups().associate { it.id to it.name }
 
         for ((fundType, typeName) in typeNames) {
-            val funds = DaoRepository.listFundInfosByType(fundType) ?: continue
+            val funds = FundInfoRepository.listFundInfosByType(fundType) ?: continue
             if (funds.isEmpty()) continue
 
             val workbook = XSSFWorkbook()
