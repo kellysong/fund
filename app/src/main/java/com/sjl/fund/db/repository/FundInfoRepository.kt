@@ -45,6 +45,13 @@ object FundInfoRepository {
 
     fun listFundInfosByType(fundType: Int): MutableList<FundInfo>? = dao.listFundInfosByType(fundType)
 
+    /** 按分组分页查询（数据库 LIMIT/OFFSET） */
+    fun listFundInfosByTypePaged(fundType: Int, limit: Int, offset: Int): MutableList<FundInfo>? =
+        dao.listFundInfosByTypePaged(fundType, limit, offset)
+
+    /** 统计分组基金总数 */
+    fun countFundInfosByType(fundType: Int): Int = dao.countFundInfosByType(fundType)
+
     fun listFundCode(): MutableList<String>? = dao.listFundCode()
 
     /** 只删当前分组的关联，不动主表 */

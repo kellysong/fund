@@ -1,6 +1,7 @@
-package com.sjl.fund.mvi
+package com.sjl.fund.mvi.fragment
 
 import android.animation.ValueAnimator
+import android.app.Activity
 import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
@@ -11,12 +12,14 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.*
 import android.widget.*
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.*
 import com.chad.library.adapter.base.listener.OnItemDragListener
 import com.chad.library.adapter.base.viewholder.BaseViewHolder
 import com.google.android.material.tabs.TabLayout
-import com.sjl.core.mvvm.BaseViewModelActivity
+import com.sjl.core.mvvm.BaseViewModelFragment
 import com.sjl.core.util.log.LogUtils
 import com.sjl.fund.R
 import com.sjl.fund.adapter.FundListAdapter
@@ -25,11 +28,16 @@ import com.sjl.fund.db.repository.FundGroupRepository
 import com.sjl.fund.db.repository.FundInfoRepository
 import com.sjl.fund.entity.FundGroup
 import com.sjl.fund.entity.FundInfo
+import com.sjl.fund.mvi.FundListIntent
+import com.sjl.fund.mvi.FundListUiState
+import com.sjl.fund.mvi.FundListViewModel2
+import com.sjl.fund.mvi.SectorFlowActivity
 import com.sjl.fund.mvvm.FundDetailActivity
 import com.sjl.fund.net.RetrofitClient
 import com.sjl.fund.util.DateUtils
 import com.sjl.fund.util.MoneyUtils
 import com.sjl.fund.util.ExcelImportHelper
+import com.sjl.fund.widget.FlowTagRadioGroup
 import kotlinx.android.synthetic.main.fund_list_activity.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,15 +49,15 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 /**
- * 主页 - 基金列表（双Tab + 指数行情）
+ * 主页 - 基金列表（双Tab + 指数行情，作为底部导航 tab 之一）
  * @author Kelly
- * @version 3.0.0
+ * @version 4.0.0
+ * @filename FundListFragment
+ * @time 2026/12/17 18:15
  */
-class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
+class FundListFragment : BaseViewModelFragment<FundListViewModel2>() {
 
     override fun getLayoutId(): Int = R.layout.fund_list_activity
-
-    override fun providerVMClass(): Class<FundListViewModel2>? = FundListViewModel2::class.java
 
     private val TAG = this.javaClass.simpleName
     private var createAdapter: FundListAdapter? = null
@@ -58,12 +66,11 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
     private var searchAdapter: FundListAdapter? = null
     private var indexAdapter: IndexListAdapter? = null
 
-    // 分页相关
-    private var currentPage = 0
-    private val pageSize = 20
-    private var allFundList: List<FundInfo> = emptyList()
-
-    private val REQUEST_CODE_IMPORT = 1001
+    /** 文件选择（导入 Excel），替代已废弃的 startActivityForResult */
+    private val importLauncher: ActivityResultLauncher<String> =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            uri?.let { showImportCategoryDialog(it) }
+        }
 
     // 当前选中的分组ID（对应 fund_group.id / FundInfo.fundType）
     private var currentGroupId = 0
@@ -72,7 +79,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
 
     override fun initView() {
         swipeRefreshLayout.setColorSchemeColors(resources.getColor(R.color.colorPrimary))
-        recycleView.layoutManager = LinearLayoutManager(this)
+        recycleView.layoutManager = LinearLayoutManager(requireContext())
         createAdapter = FundListAdapter(null)
 
         // 拖拽监听
@@ -129,13 +136,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
 
         // 顶部指数点击 -> 进入板块主力资金流向二级页面（不论点击哪个指数）
         indexAdapter?.setOnItemClickListener { _, _, _ ->
-            val intent = Intent(this@FundListActivity2, SectorFlowActivity::class.java)
-            startActivity(intent)
-        }
-
-        // 标题栏左侧美股入口
-        iv_us_stock.setOnClickListener {
-            val intent = Intent(this@FundListActivity2, UsStockActivity::class.java)
+            val intent = Intent(requireContext(), SectorFlowActivity::class.java)
             startActivity(intent)
         }
     }
@@ -150,7 +151,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
                 return@setSwipeMenuCreator
             }
             // 编辑按钮
-            val editItem = com.yanzhenjie.recyclerview.SwipeMenuItem(this)
+            val editItem = com.yanzhenjie.recyclerview.SwipeMenuItem(requireContext())
                 .setWidth((80 * resources.displayMetrics.density).toInt())
                 .setHeight(ViewGroup.LayoutParams.MATCH_PARENT)
                 .setBackgroundColor(Color.parseColor("#FF9800"))
@@ -160,7 +161,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
             rightMenu.addMenuItem(editItem)
 
             // 删除按钮
-            val deleteItem = com.yanzhenjie.recyclerview.SwipeMenuItem(this)
+            val deleteItem = com.yanzhenjie.recyclerview.SwipeMenuItem(requireContext())
                 .setWidth((80 * resources.displayMetrics.density).toInt())
                 .setHeight(ViewGroup.LayoutParams.MATCH_PARENT)
                 .setBackgroundColor(Color.parseColor("#FF4444"))
@@ -184,7 +185,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
      * 初始化指数水平滚动列表
      */
     private fun initIndexRecyclerView() {
-        rv_index.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        rv_index.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
         indexAdapter = IndexListAdapter()
         rv_index.adapter = indexAdapter
     }
@@ -224,40 +225,21 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         tl_fund_type.selectTab(tl_fund_type.getTabAt(target))
     }
 
-    /** 用数据库分组动态填充分类单选组（“自选/其它”及所有自定义分组） */
-    private fun setupGroupRadioGroup(group: RadioGroup, selectedId: Int) {
-        group.removeAllViews()
+    /** 用数据库分组动态填充基金分类流式标签（“自选/其它”及所有自定义分组） */
+    private fun setupGroupTags(tags: FlowTagRadioGroup, selectedId: Int) {
         fundGroups = FundGroupRepository.listFundGroups()
-        val dp = { value: Int -> (value * resources.displayMetrics.density).toInt() }
-        fundGroups.forEach { item ->
-            val radio = RadioButton(this).apply {
-                id = View.generateViewId()
-                text = item.name
-                tag = item.id
-                textSize = 14f
-                setTextColor(Color.parseColor("#333333"))
-                setButtonDrawable(resources.getDrawable(R.drawable.selector_radio, theme))
-                setPadding(dp(4), dp(8), dp(4), dp(8))
-                isChecked = item.id == selectedId
-                layoutParams = RadioGroup.LayoutParams(0, RadioGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            group.addView(radio)
-        }
+        tags.setTags(fundGroups.map { it.id to it.name }, selectedId)
     }
-
-    private fun selectedGroupId(group: RadioGroup): Int =
-        (group.findViewById<RadioButton>(group.checkedRadioButtonId)?.tag as? Int)
-            ?: fundGroups.firstOrNull()?.id ?: 0
 
     /** 分组管理：新增 / 重命名 / 删除 / 拖动排序，删除时组内基金迁入其它分组 */
     private fun showGroupManageDialog() {
         val dp = { value: Int -> (value * resources.displayMetrics.density).toInt() }
-        val container = LinearLayout(this).apply {
+        val container = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(16))
             setBackgroundResource(R.drawable.bg_dialog_rounded)
         }
-        container.addView(TextView(this).apply {
+        container.addView(TextView(requireContext()).apply {
             text = "分组管理（长按拖动排序）"
             textSize = 18f
             setTextColor(Color.parseColor("#333333"))
@@ -295,8 +277,8 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
                 }
             }
         }
-        val recyclerView = RecyclerView(this).apply {
-            layoutManager = LinearLayoutManager(this@FundListActivity2)
+        val recyclerView = RecyclerView(requireContext()).apply {
+            layoutManager = LinearLayoutManager(requireContext())
             this.adapter = adapter
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(56 * fundGroups.size.coerceAtMost(6))
@@ -341,13 +323,13 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         })
         touchHelper.attachToRecyclerView(recyclerView)
 
-        val dialog = Dialog(this).apply {
+        val dialog = Dialog(requireContext()).apply {
             setContentView(container)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setCancelable(true)
             setCanceledOnTouchOutside(true)
         }
-        val etName = EditText(this).apply {
+        val etName = EditText(requireContext()).apply {
             hint = "输入新分组名称"
             isSingleLine = true
             textSize = 14f
@@ -359,12 +341,12 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         }
         container.addView(etName)
         // 按钮样式与“添加单个基金”弹窗一致：取消灰字 + 确定蓝底圆角
-        val btnRow = LinearLayout(this).apply {
+        val btnRow = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.END
             setPadding(0, dp(20), 0, 0)
         }
-        btnRow.addView(TextView(this).apply {
+        btnRow.addView(TextView(requireContext()).apply {
             text = "取消"
             textSize = 14f
             setTextColor(Color.parseColor("#999999"))
@@ -375,7 +357,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
             setPadding(dp(16), 0, dp(16), 0)
             setOnClickListener { dialog.dismiss() }
         })
-        btnRow.addView(TextView(this).apply {
+        btnRow.addView(TextView(requireContext()).apply {
             text = "添加分组"
             textSize = 14f
             setTextColor(Color.WHITE)
@@ -399,6 +381,10 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
                 etName.setText("")
                 fundGroups = FundGroupRepository.listFundGroups().toMutableList()
                 adapter.submitList(fundGroups)
+                // 列表高度封顶为 6 行，新增分组后先同步高度，再滚动到刚添加的最后一行
+                recyclerView.layoutParams.height = dp(56 * fundGroups.size.coerceAtMost(6))
+                recyclerView.requestLayout()
+                recyclerView.post { recyclerView.scrollToPosition(fundGroups.size - 1) }
                 reloadTabs(newGroup.id)
             }
         })
@@ -446,18 +432,18 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
 
     private fun showRenameGroupDialog(group: FundGroup, onDone: () -> Unit) {
         val dp = { value: Int -> (value * resources.displayMetrics.density).toInt() }
-        val container = LinearLayout(this).apply {
+        val container = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(12))
             setBackgroundResource(R.drawable.bg_dialog_rounded)
         }
-        container.addView(TextView(this).apply {
+        container.addView(TextView(requireContext()).apply {
             text = "重命名分组"
             textSize = 18f
             setTextColor(Color.parseColor("#333333"))
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
-        val etName = EditText(this).apply {
+        val etName = EditText(requireContext()).apply {
             setText(group.name)
             setSelection(text.length)
             isSingleLine = true
@@ -469,18 +455,18 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
             ).apply { topMargin = dp(16) }
         }
         container.addView(etName)
-        val btnRow = LinearLayout(this).apply {
+        val btnRow = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.END
             setPadding(0, dp(20), 0, 0)
         }
-        val dialog = Dialog(this).apply {
+        val dialog = Dialog(requireContext()).apply {
             setContentView(container)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setCancelable(true)
             setCanceledOnTouchOutside(true)
         }
-        btnRow.addView(TextView(this).apply {
+        btnRow.addView(TextView(requireContext()).apply {
             text = "取消"
             textSize = 14f
             setTextColor(Color.parseColor("#999999"))
@@ -491,7 +477,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
             setPadding(dp(16), 0, dp(16), 0)
             setOnClickListener { dialog.dismiss() }
         })
-        btnRow.addView(TextView(this).apply {
+        btnRow.addView(TextView(requireContext()).apply {
             text = "确定"
             textSize = 14f
             setTextColor(Color.WHITE)
@@ -529,14 +515,14 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
      * 显示删除确认对话框（优化版）
      */
     private fun showDeleteConfirmDialog(fundInfo: FundInfo, position: Int) {
-        val contentView = LinearLayout(this).apply {
+        val contentView = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             val dp0 = (20 * resources.displayMetrics.density).toInt()
             setPadding(dp0, dp0, dp0, dp0)
             setBackgroundResource(R.drawable.bg_dialog_rounded)
         }
 
-        val titleText = TextView(this).apply {
+        val titleText = TextView(requireContext()).apply {
             text = "删除确认"
             textSize = 18f
             setTextColor(Color.parseColor("#333333"))
@@ -544,7 +530,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         }
         contentView.addView(titleText)
 
-        val msgText = TextView(this).apply {
+        val msgText = TextView(requireContext()).apply {
             text = "确定从「${fundGroups.firstOrNull { it.id == currentGroupId }?.name ?: "当前分组"}」移除 ${fundInfo.name}(${fundInfo.fundcode})?\n其它分组中的同一基金不受影响。"
             textSize = 14f
             setTextColor(Color.parseColor("#666666"))
@@ -553,20 +539,20 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         contentView.addView(msgText)
 
         val dp = { value: Int -> (value * resources.displayMetrics.density).toInt() }
-        val btnLayout = LinearLayout(this).apply {
+        val btnLayout = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.END
             setPadding(0, dp(20), 0, 0)
         }
 
-        val dialog = Dialog(this).apply {
+        val dialog = Dialog(requireContext()).apply {
             setContentView(contentView)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setCanceledOnTouchOutside(false)
             setCancelable(false)
         }
 
-        val cancelBtn = TextView(this).apply {
+        val cancelBtn = TextView(requireContext()).apply {
             text = "取消"
             textSize = 14f
             setTextColor(Color.parseColor("#999999"))
@@ -581,7 +567,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
             }
         }
 
-        val confirmBtn = TextView(this).apply {
+        val confirmBtn = TextView(requireContext()).apply {
             text = "删除"
             textSize = 14f
             setTextColor(Color.WHITE)
@@ -620,7 +606,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         // 列表点击进入详情（编辑/删除走侧滑菜单）
         createAdapter?.setOnItemClickListener { adapter, view, position ->
             val temp = createAdapter!!.data[position]
-            val intent = Intent(this@FundListActivity2, FundDetailActivity::class.java)
+            val intent = Intent(requireContext(), FundDetailActivity::class.java)
             intent.putExtra(FundDetailActivity.EXTRA_FUND_CODE, temp.fundcode)
             intent.putExtra(FundDetailActivity.EXTRA_FUND_NAME, temp.name)
             startActivity(intent)
@@ -667,32 +653,22 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
             backupFunds()
         }
 
-        popupWindow.setBackgroundDrawable(getDrawable(R.drawable.bg_popup_menu))
+        popupWindow.setBackgroundDrawable(resources.getDrawable(R.drawable.bg_popup_menu, requireContext().theme))
         popupWindow.elevation = 8f
         popupWindow.showAsDropDown(anchor, 0, 0)
     }
 
-    /** 打开文件选择器 */
+    /** 打开文件选择器（xlsx） */
     private fun openFilePicker() {
-        val intent = Intent(Intent.ACTION_GET_CONTENT)
-        intent.type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        intent.addCategory(Intent.CATEGORY_OPENABLE)
-        try {
-            startActivityForResult(intent, REQUEST_CODE_IMPORT)
-        } catch (e: Exception) {
-            val intent2 = Intent(Intent.ACTION_GET_CONTENT)
-            intent2.type = "*/*"
-            intent2.addCategory(Intent.CATEGORY_OPENABLE)
-            startActivityForResult(intent2, REQUEST_CODE_IMPORT)
-        }
+        importLauncher.launch("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     }
 
     /** 数据备份 */
     private fun backupFunds() {
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val path = ExcelImportHelper.backupFunds(this@FundListActivity2)
+                    val path = ExcelImportHelper.backupFunds(requireContext())
                     withContext(Dispatchers.Main) {
                         showAlertDialog("备份成功", "文件已保存到：\n$path")
                     }
@@ -706,9 +682,9 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
 
     /** 导出模板文件 */
     private fun exportTemplate() {
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val uri = ExcelImportHelper.exportTemplate(this@FundListActivity2)
+                val uri = ExcelImportHelper.exportTemplate(requireContext())
 
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -725,27 +701,16 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         }
     }
 
-    /** 处理文件选择结果 */
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode == RESULT_OK && data != null) {
-            val uri = data.data
-            if (requestCode == REQUEST_CODE_IMPORT && uri != null) {
-                showImportCategoryDialog(uri)
-            }
-        }
-    }
-
     /** 显示导入分类选择对话框 */
     private fun showImportCategoryDialog(uri: Uri) {
-        val contentView = LinearLayout(this).apply {
+        val contentView = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             val dp0 = (20 * resources.displayMetrics.density).toInt()
             setPadding(dp0, dp0, dp0, dp0)
             setBackgroundResource(R.drawable.bg_dialog_rounded)
         }
 
-        val titleText = TextView(this).apply {
+        val titleText = TextView(requireContext()).apply {
             text = "导入到"
             textSize = 18f
             setTextColor(Color.parseColor("#333333"))
@@ -753,28 +718,27 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         }
         contentView.addView(titleText)
 
-        val radioGroup = RadioGroup(this).apply {
-            orientation = RadioGroup.VERTICAL
+        val tagGroup = FlowTagRadioGroup(requireContext()).apply {
             setPadding(0, 16, 0, 0)
         }
 
-        setupGroupRadioGroup(radioGroup, currentGroupId)
-        contentView.addView(radioGroup)
+        setupGroupTags(tagGroup, currentGroupId)
+        contentView.addView(tagGroup)
 
-        val btnLayout = LinearLayout(this).apply {
+        val btnLayout = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.END
             setPadding(0, 24, 0, 0)
         }
 
-        val cancelBtn = TextView(this).apply {
+        val cancelBtn = TextView(requireContext()).apply {
             text = "取消"
             textSize = 14f
             setTextColor(Color.parseColor("#999999"))
             setPadding(32, 16, 32, 16)
         }
 
-        val confirmBtn = TextView(this).apply {
+        val confirmBtn = TextView(requireContext()).apply {
             text = "导入"
             textSize = 14f
             setTextColor(Color.WHITE)
@@ -782,7 +746,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
             setPadding(40, 16, 40, 16)
         }
 
-        val dialog = Dialog(this).apply {
+        val dialog = Dialog(requireContext()).apply {
             setContentView(contentView)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setCancelable(true)
@@ -791,7 +755,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
 
         cancelBtn.setOnClickListener { dialog.dismiss() }
         confirmBtn.setOnClickListener {
-            val fundType = selectedGroupId(radioGroup)
+            val fundType = tagGroup.getSelectedId()
             dialog.dismiss()
             importFromExcel(uri, fundType)
         }
@@ -809,9 +773,9 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
 
     /** 从Excel导入基金 */
     private fun importFromExcel(uri: Uri, fundType: Int = 0) {
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val fundCodes = ExcelImportHelper.importFromExcel(this@FundListActivity2, uri)
+                val fundCodes = ExcelImportHelper.importFromExcel(requireContext(), uri)
                 if (fundCodes.isEmpty()) {
                     showAlertDialog("导入失败", "未找到有效的基金代码")
                     return@launch
@@ -841,12 +805,12 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         val tvCancel = view.findViewById<TextView>(R.id.tv_search_cancel)
 
         searchAdapter = FundListAdapter(null)
-        rvResult.layoutManager = LinearLayoutManager(this)
+        rvResult.layoutManager = LinearLayoutManager(requireContext())
         rvResult.adapter = searchAdapter
 
         searchAdapter?.setOnItemClickListener { adapter, v, position ->
             val temp = searchAdapter!!.data[position]
-            val intent = Intent(this@FundListActivity2, FundDetailActivity::class.java)
+            val intent = Intent(requireContext(), FundDetailActivity::class.java)
             intent.putExtra(FundDetailActivity.EXTRA_FUND_CODE, temp.fundcode)
             intent.putExtra(FundDetailActivity.EXTRA_FUND_NAME, temp.name)
             startActivity(intent)
@@ -870,7 +834,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
 
         tvCancel.setOnClickListener { searchDialog?.dismiss() }
 
-        val searchContentView = FrameLayout(this).apply {
+        val searchContentView = FrameLayout(requireContext()).apply {
             setBackgroundResource(R.drawable.bg_dialog_rounded)
             addView(view, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -878,7 +842,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
             ))
         }
 
-        searchDialog = Dialog(this).apply {
+        searchDialog = Dialog(requireContext()).apply {
             setContentView(searchContentView)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setCancelable(true)
@@ -893,7 +857,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
 
     /** 搜索本地数据库 */
     private fun searchLocal(keyword: String, rvResult: RecyclerView, tvEmpty: TextView) {
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             val allFunds = FundInfoRepository.listFundInfos() ?: emptyList()
             val filtered = allFunds.filter { fund ->
                 fund.fundcode.contains(keyword) || fund.name.contains(keyword)
@@ -913,9 +877,9 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
 
     /** 显示添加对话框（实时搜索） */
     private fun showAddDialog() {
-        val view = LayoutInflater.from(this).inflate(R.layout.dialog_add_fund, null)
+        val view = layoutInflater.inflate(R.layout.dialog_add_fund, null)
         // 包裹白色圆角背景
-        val wrapper = FrameLayout(this).apply {
+        val wrapper = FrameLayout(requireContext()).apply {
             setBackgroundResource(R.drawable.bg_dialog_rounded)
             addView(view, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -934,14 +898,14 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         val tvSearchManager = wrapper.findViewById<TextView>(R.id.tv_search_manager)
         val cbHold = wrapper.findViewById<CheckBox>(R.id.cb_hold)
         val etFundMoney = wrapper.findViewById<EditText>(R.id.et_fund_money)
-        val rgFundType = wrapper.findViewById<RadioGroup>(R.id.rg_fund_type)
+        val rgFundType = wrapper.findViewById<FlowTagRadioGroup>(R.id.rg_fund_type)
         val tvCancel = wrapper.findViewById<TextView>(R.id.tv_cancel)
         val tvConfirm = wrapper.findViewById<TextView>(R.id.tv_confirm)
         var searchedCode = ""
         var searchedName = ""
 
         // 按数据库分组填充分类，默认选中当前 Tab 所属分组
-        setupGroupRadioGroup(rgFundType, currentGroupId)
+        setupGroupTags(rgFundType, currentGroupId)
 
         cbHold.setOnCheckedChangeListener { _, isChecked ->
             etFundMoney.visibility = if (isChecked) View.VISIBLE else View.GONE
@@ -968,7 +932,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         })
 
-        val dialog = Dialog(this).apply {
+        val dialog = Dialog(requireContext()).apply {
             setContentView(wrapper)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setCancelable(true)
@@ -986,7 +950,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
             val fundMoney = etFundMoney.text.toString().trim()
             val holdFlag = if (isChecked) 1 else 0
             val holdMoney = if (fundMoney.isNotEmpty()) fundMoney.toDouble() else 0.0
-            val fundType = selectedGroupId(rgFundType)
+            val fundType = rgFundType.getSelectedId()
             viewModel.dispatch(FundListIntent.SaveFundCode(fundCode, holdFlag, holdMoney, fundType, 1, searchedName))
             dialog.dismiss()
         }
@@ -1046,9 +1010,9 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
 
     /** 显示编辑对话框（自定义美化版） */
     private fun showEditDialog(fundInfo: FundInfo) {
-        val view = LayoutInflater.from(this).inflate(R.layout.dialog_edit_fund, null)
+        val view = layoutInflater.inflate(R.layout.dialog_edit_fund, null)
         // 包裹白色圆角背景
-        val wrapper = FrameLayout(this).apply {
+        val wrapper = FrameLayout(requireContext()).apply {
             setBackgroundResource(R.drawable.bg_dialog_rounded)
             addView(view, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -1060,7 +1024,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         val tvFundName = wrapper.findViewById<TextView>(R.id.tv_fund_name)
         val tvCancel = wrapper.findViewById<TextView>(R.id.tv_cancel)
         val tvConfirm = wrapper.findViewById<TextView>(R.id.tv_confirm)
-        val rgEditType = wrapper.findViewById<RadioGroup>(R.id.rg_edit_type)
+        val rgEditType = wrapper.findViewById<FlowTagRadioGroup>(R.id.rg_edit_type)
 
         tvFundName.text = "${fundInfo.name} (${fundInfo.fundcode})"
         etFundMoney.setText(MoneyUtils.formatMoney(fundInfo.holdMoney, 2))
@@ -1068,13 +1032,13 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         etFundMoney.visibility = if (cbHold.isChecked) View.VISIBLE else View.GONE
 
         // 按数据库分组填充当前所属分类（支持自定义分组）
-        setupGroupRadioGroup(rgEditType, fundInfo.fundType)
+        setupGroupTags(rgEditType, fundInfo.fundType)
 
         cbHold.setOnCheckedChangeListener { _, isChecked ->
             etFundMoney.visibility = if (isChecked) View.VISIBLE else View.GONE
         }
 
-        val dialog = Dialog(this).apply {
+        val dialog = Dialog(requireContext()).apply {
             setContentView(wrapper)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setCancelable(true)
@@ -1088,7 +1052,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
             fundInfo.holdFlag = if (isChecked) 1 else 0
             fundInfo.holdMoney = if (isChecked && fundMoney.isNotEmpty()) fundMoney.toDouble() else 0.0
             // 更新持仓信息（当前分组这条）
-            val newFundType = selectedGroupId(rgEditType)
+            val newFundType = rgEditType.getSelectedId()
             val oldFundType = fundInfo.fundType
             if (newFundType != oldFundType) {
                 // 移动：删除原分组那条，写入新分组；目标分组若已有同代码基金则覆盖
@@ -1121,14 +1085,14 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
 
     /** 通用提示对话框 */
     private fun showAlertDialog(title: String, message: String, onConfirm: (() -> Unit)? = null) {
-        val contentView = LinearLayout(this).apply {
+        val contentView = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             val dp0 = (20 * resources.displayMetrics.density).toInt()
             setPadding(dp0, dp0, dp0, dp0)
             setBackgroundResource(R.drawable.bg_dialog_rounded)
         }
 
-        val titleText = TextView(this).apply {
+        val titleText = TextView(requireContext()).apply {
             text = title
             textSize = 18f
             setTextColor(Color.parseColor("#333333"))
@@ -1136,7 +1100,7 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         }
         contentView.addView(titleText)
 
-        val msgText = TextView(this).apply {
+        val msgText = TextView(requireContext()).apply {
             text = message
             textSize = 14f
             setTextColor(Color.parseColor("#666666"))
@@ -1144,20 +1108,20 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         }
         contentView.addView(msgText)
 
-        val btnLayout = LinearLayout(this).apply {
+        val btnLayout = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.END
             setPadding(0, 28, 0, 0)
         }
 
-        val dialog = Dialog(this).apply {
+        val dialog = Dialog(requireContext()).apply {
             setContentView(contentView)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setCancelable(true)
             setCanceledOnTouchOutside(true)
         }
 
-        val okBtn = TextView(this).apply {
+        val okBtn = TextView(requireContext()).apply {
             text = "确定"
             textSize = 14f
             setTextColor(Color.WHITE)
@@ -1182,20 +1146,9 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         )
     }
 
-    /** 加载更多数据 */
+    /** 上拉加载下一页（数据库 LIMIT/OFFSET 分页，由 ViewModel 查询并回传） */
     private fun loadMoreData() {
-        val startIndex = (currentPage + 1) * pageSize
-        if (startIndex >= allFundList.size) {
-            createAdapter?.loadMoreModule?.loadMoreEnd()
-            return
-        }
-
-        val endIndex = minOf(startIndex + pageSize, allFundList.size)
-        val pageData = allFundList.subList(startIndex, endIndex)
-
-        currentPage++
-        createAdapter?.addData(pageData)
-        createAdapter?.loadMoreModule?.loadMoreComplete()
+        viewModel.dispatch(FundListIntent.LoadMore)
     }
 
     override fun onDestroy() {
@@ -1204,14 +1157,24 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
     }
 
     override fun startObserve() {
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             viewModel.viewState.collect { state ->
                 when (state) {
                     is FundListUiState.InitSuccess -> {
-                        allFundList = state.resData ?: emptyList()
-                        currentPage = 0
-                        val firstPage = allFundList.take(pageSize)
-                        createAdapter?.setNewInstance(firstPage.toMutableList())
+                        // 数据库分页首页：直接展示 ViewModel 查回的第一页
+                        createAdapter?.setNewInstance(state.resData ?: mutableListOf())
+                    }
+                    is FundListUiState.LoadMoreSuccess -> {
+                        // 数据库分页下一页：追加到列表末尾
+                        createAdapter?.addData(state.resData)
+                        if (state.hasMore) {
+                            createAdapter?.loadMoreModule?.loadMoreComplete()
+                        } else {
+                            createAdapter?.loadMoreModule?.loadMoreEnd()
+                        }
+                    }
+                    is FundListUiState.LoadMoreError -> {
+                        createAdapter?.loadMoreModule?.loadMoreFail()
                     }
                     is FundListUiState.LoadSuccess -> {
                         // 只处理当前Tab的数据
@@ -1220,18 +1183,18 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
                             synchronized(TAG) {
                                 val existingIndex = createAdapter?.data?.indexOfFirst { it.fundcode == data.fundcode } ?: -1
                                 LogUtils.i("update index: $existingIndex")
-                                if (existingIndex >= 0) {
-                                    createAdapter?.setData(existingIndex, data)
-                                } else {
-                                    if (data.operateType == 1){
-                                        //1为新增基金
-                                        createAdapter?.addData(0,data)
-                                    }else{
-                                        // 新基金插入到列表首位
-                                        createAdapter?.addData(data)
+                                when {
+                                    existingIndex >= 0 -> {
+                                        // 已加载页内的基金：原地更新实时净值
+                                        createAdapter?.setData(existingIndex, data)
                                     }
-
-
+                                    data.operateType == 1 -> {
+                                        // 新增基金（添加/导入/移动进来的）：插入首行
+                                        createAdapter?.addData(0, data)
+                                    }
+                                    else -> {
+                                        // 非本页、非新增的基金不插入列表：避免把未加载页的记录塞进当前列表
+                                    }
                                 }
                             }
                         }
@@ -1245,13 +1208,6 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
                     is FundListUiState.LoadFinish -> {
                         if (swipeRefreshLayout.isRefreshing) {
                             swipeRefreshLayout.isRefreshing = false
-                        }
-                        // 网络加载完成后，同步allFundList与Adapter数据，确保分页排序一致
-                        createAdapter?.data?.let { adapterData ->
-                            if (adapterData.isNotEmpty()) {
-                                allFundList = adapterData.toList()
-                                createAdapter?.loadMoreModule?.loadMoreComplete()
-                            }
                         }
                     }
                     is FundListUiState.IndexDataLoaded -> {
@@ -1273,11 +1229,20 @@ class FundListActivity2 : BaseViewModelActivity<FundListViewModel2>() {
         if (flag) {
             timer.scheduleAtFixedRate(object : TimerTask() {
                 override fun run() {
-                    runOnUiThread {
-                        viewModel.dispatch(FundListIntent.RefreshData)
+                    requireActivity().runOnUiThread {
+                        // 定时刷新只更新当前已加载页的实时净值，不重置分页（避免把用户从已翻到的页拉回首页）
+                        createAdapter?.data?.takeIf { it.isNotEmpty() }?.let {
+                            viewModel.dispatch(FundListIntent.LoadPageFunds(it.toList()))
+                        }
                     }
                 }
             }, 10000, 10000)
         }
     }
+
+    override fun onFirstUserVisible() {}
+
+    override fun onUserVisible() {}
+
+    override fun onUserInvisible() {}
 }

@@ -31,7 +31,7 @@ class SplashActivity : AppCompatActivity() {
     }
 
     private fun doOpenMain() {
-        startActivity(Intent(this, FundListActivity2::class.java))
+        startActivity(Intent(this, MainActivity::class.java))
         finish()
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }

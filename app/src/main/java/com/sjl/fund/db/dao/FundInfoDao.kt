@@ -39,6 +39,21 @@ interface FundInfoDao {
             "WHERE r.groupId = :fundType order by r.sortId desc, f.createTime desc")
     fun listFundInfosByType(fundType: Int): MutableList<FundInfo>?
 
+    /**
+     * 按分组分页查询基金（数据库层面 LIMIT/OFFSET，避免一次性读全表）
+     */
+    @Query("SELECT f.fundcode, f.dwjz, f.gsz, f.gszzl, f.gztime, f.jzrq, f.name, " +
+            "r.sortId, r.holdFlag, r.holdMoney, r.groupId AS fundType, f.createTime, f.jzzzl " +
+            "FROM fund_info f INNER JOIN fund_group_ref r ON f.fundcode = r.fundcode " +
+            "WHERE r.groupId = :fundType order by r.sortId desc, f.createTime desc " +
+            "LIMIT :limit OFFSET :offset")
+    fun listFundInfosByTypePaged(fundType: Int, limit: Int, offset: Int): MutableList<FundInfo>?
+
+    /** 统计指定分组的基金总数，用于判断是否还有下一页 */
+    @Query("SELECT COUNT(*) FROM fund_info f INNER JOIN fund_group_ref r ON f.fundcode = r.fundcode " +
+            "WHERE r.groupId = :fundType")
+    fun countFundInfosByType(fundType: Int): Int
+
     @Query("SELECT f.fundcode, f.dwjz, f.gsz, f.gszzl, f.gztime, f.jzrq, f.name, " +
             "r.sortId, r.holdFlag, r.holdMoney, r.groupId AS fundType, f.createTime, f.jzzzl " +
             "FROM fund_info f INNER JOIN fund_group_ref r ON f.fundcode = r.fundcode " +

@@ -4,8 +4,11 @@ import kotlinx.coroutines.flow.Flow
 import okhttp3.ResponseBody
 import retrofit2.Call
 import retrofit2.Response
+import retrofit2.http.Field
+import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
 import retrofit2.http.Headers
+import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -215,4 +218,41 @@ interface Api {
     @GET
     @Headers("Referer: https://finance.sina.com.cn")
     fun getSinaQuotes(@retrofit2.http.Url url: String): Call<ResponseBody>
+
+    /**
+     * 获取黄金行情（新浪财经）
+     * https://hq.sinajs.cn/list=hf_XAU,hf_GC,gds_AUTD,gds_AU9999
+     * hf_XAU=伦敦金（现货黄金），hf_GC=纽约黄金，gds_AUTD=黄金延期，gds_AU9999=沪金99
+     * 返回 GBK 编码文本，格式：var hq_str_hf_XAU="现值,买价,卖价,最高,最低,时间,...昨收,开盘,...,日期,名称";
+     * 需带 Referer 否则 403，与 getFundInfoV2 一致
+     */
+    @GET
+    @Headers(
+        "Referer: https://finance.sina.com.cn/",
+        "User-Agent: Mozilla/5.0"
+    )
+    fun getGoldQuotes(@retrofit2.http.Url url: String): Call<ResponseBody>
+
+    /**
+     * 上海黄金交易所日K（POST instid）：返回 {"time":[["yyyy-MM-dd",open,close,high,low],...]}
+     * 用于沪金99(Au99.99)走势曲线
+     */
+    @FormUrlEncoded
+    @POST("https://www.sge.com.cn/graph/Dailyhq")
+    @Headers(
+        "Referer: https://www.sge.com.cn/sjzx/mrhq",
+        "User-Agent: Mozilla/5.0"
+    )
+    fun getSgeDailyKline(@Field("instid") instid: String): Call<ResponseBody>
+
+    /**
+     * 新浪外盘期货日K（jsonp）：var _d=([{"date","open","high","low","close",...},...])
+     * 用于伦敦金(XAU)走势曲线
+     */
+    @GET
+    @Headers(
+        "Referer: https://finance.sina.com.cn/",
+        "User-Agent: Mozilla/5.0"
+    )
+    fun getGlobalFuturesDailyKline(@retrofit2.http.Url url: String): Call<ResponseBody>
 }

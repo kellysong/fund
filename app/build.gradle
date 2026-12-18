@@ -140,8 +140,8 @@ dependencies {
         implementation 'com.github.kellysong.my-common-test:base-core-ktx:2.3.4'
     } else {
         println("====正式版基础组件")
-        implementation 'com.github.kellysong.my-common:base-core:3.0.3'
-        implementation 'com.github.kellysong.my-common:base-core-ktx:3.0.3'
+        implementation 'com.github.kellysong.my-common:base-core:3.0.4'
+        implementation 'com.github.kellysong.my-common:base-core-ktx:3.0.4'
         /* kapt 'com.jakewharton:butterknife-compiler:10.2.1'
          kapt 'com.github.bumptech.glide:compiler:4.11.0'*/
     }
@@ -151,4 +151,10 @@ dependencies {
 //    rootProject.ext.releaseDependencies.each { k, v -> releaseImplementation v }
 
     rootProject.ext.annotationProcessor.each { k, v -> kapt v }
+
+    //lottie动画
+    implementation 'com.airbnb.android:lottie:5.2.0'
+
+    //ViewPager2 + Fragment 底部导航
+    implementation 'androidx.viewpager2:viewpager2:1.0.0'
 }

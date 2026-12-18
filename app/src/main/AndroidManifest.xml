@@ -29,9 +29,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 主页容器：ViewPager2 + 底部导航，承载基金/黄金/美股三个 Fragment -->
         <activity
-            android:name="com.sjl.fund.mvi.FundListActivity2"
-            android:exported="false" />
+            android:name="com.sjl.fund.mvi.MainActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait" />
         <!--全面屏适配-->
         <meta-data
             android:name="android.max_aspect"
@@ -55,7 +58,7 @@
         <activity 
             android:name="com.sjl.fund.mvvm.FundDetailActivity"
             android:exported="false"
-            android:parentActivityName="com.sjl.fund.mvi.FundListActivity2"
+            android:parentActivityName="com.sjl.fund.mvi.MainActivity"
             android:screenOrientation="portrait"
             android:label="基金详情" />
 
@@ -63,17 +66,9 @@
         <activity
             android:name="com.sjl.fund.mvi.SectorFlowActivity"
             android:exported="false"
-            android:parentActivityName="com.sjl.fund.mvi.FundListActivity2"
+            android:parentActivityName="com.sjl.fund.mvi.MainActivity"
             android:screenOrientation="portrait"
             android:label="板块资金流向" />
-
-        <!-- 美股行情页面 -->
-        <activity
-            android:name="com.sjl.fund.mvi.UsStockActivity"
-            android:exported="false"
-            android:parentActivityName="com.sjl.fund.mvi.FundListActivity2"
-            android:screenOrientation="portrait"
-            android:label="美股" />
 
 
         <!--Android 7.0需要使用FileProvider生成content:// Uri来替代file:// Uri-->

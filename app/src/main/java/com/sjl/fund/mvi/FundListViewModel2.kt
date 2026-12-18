@@ -60,6 +60,8 @@ class FundListViewModel2 : BaseViewModel(), FundDataSource {
                         it.name
                     )
                     is FundListIntent.LoadIndexData -> loadIndexData()
+                    is FundListIntent.LoadPageFunds -> loadPageFunds(it.funds)
+                    is FundListIntent.LoadMore -> loadMore()
                     is FundListIntent.SwitchTab -> {
                         currentFundType = it.fundType
                     }
@@ -97,29 +99,71 @@ class FundListViewModel2 : BaseViewModel(), FundDataSource {
     }
 
 
+    companion object {
+        const val PAGE_SIZE = 20
+    }
+
+    /** 当前分页页码（从 0 开始）；刷新/切分组时重置 */
+    private var currentPage = 0
+
+    /** 从数据库分页加载首页（LIMIT/OFFSET），不再一次性读全表 */
     private fun loadDatas() {
-        LogUtils.i("开始加载数据")
+        LogUtils.i("开始加载数据（数据库分页）")
 
         launchUI({
-            val listFundInfos = listFundInfos()
-            LogUtils.i("基金列表：${listFundInfos?.size}")
-            val listFundCodeList = listFundInfosByType(currentFundType)
-            val name = Thread.currentThread().name
-            LogUtils.i(name)
-            _viewState.emit(FundListUiState.InitSuccess(listFundCodeList))
-
-            listFundCodeList?.let {
-                LogUtils.i("基金数量：${it.size},\t$it")
-                for ((index, value) in it.withIndex()) {
-                    requestServer(value.fundcode, value.sortId, value.holdFlag, value.holdMoney, value.fundType, value.createTime,value.operateType)
-                }
-            }
-
+            currentPage = 0
+            val firstPage = FundInfoRepository.listFundInfosByTypePaged(
+                currentFundType, PAGE_SIZE, currentPage * PAGE_SIZE
+            ) ?: mutableListOf()
+            val total = FundInfoRepository.countFundInfosByType(currentFundType)
+            LogUtils.i("首页基金：${firstPage.size} / 总数：$total")
+            _viewState.emit(FundListUiState.InitSuccess(firstPage))
+            // 实时净值只刷新本页
+            if (firstPage.isNotEmpty()) loadPageFundsInternal(firstPage)
         }, {
             _viewState.emit(FundListUiState.LoadFinish(200))
         }, { e ->
             _viewState.emit(FundListUiState.LoadError(e))
         })
+    }
+
+    /** 上拉加载下一页（数据库分页） */
+    private fun loadMore() {
+        launchUI({
+            currentPage++
+            val page = FundInfoRepository.listFundInfosByTypePaged(
+                currentFundType, PAGE_SIZE, currentPage * PAGE_SIZE
+            ) ?: mutableListOf()
+            val total = FundInfoRepository.countFundInfosByType(currentFundType)
+            val hasMore = (currentPage + 1) * PAGE_SIZE < total
+            LogUtils.i("加载更多：第 $currentPage 页 ${page.size} 条 / 总数：$total")
+            _viewState.emit(FundListUiState.LoadMoreSuccess(page, hasMore))
+            if (page.isNotEmpty()) loadPageFundsInternal(page)
+        }, {}, { e ->
+            LogUtils.e("加载更多失败", e)
+            _viewState.emit(FundListUiState.LoadMoreError)
+        })
+    }
+
+    /**
+     * 只刷新指定页的基金实时净值（分页加载 / 首屏可见页），避免一次性请求全部基金浪费流量
+     */
+    private fun loadPageFunds(funds: List<FundInfo>) {
+        launchUI({
+            loadPageFundsInternal(funds)
+        }, {}, { e ->
+            LogUtils.e("分页加载基金净值失败", e)
+        })
+    }
+
+    /** 在已有协程上下文中逐只请求实时净值 */
+    private suspend fun loadPageFundsInternal(funds: List<FundInfo>) {
+        for (value in funds) {
+            requestServer(
+                value.fundcode, value.sortId, value.holdFlag, value.holdMoney,
+                value.fundType, value.createTime, value.operateType
+            )
+        }
     }
 
     /**
@@ -288,6 +332,10 @@ class FundListViewModel2 : BaseViewModel(), FundDataSource {
 sealed class FundListIntent {
     object RefreshData : FundListIntent()
     object LoadIndexData : FundListIntent()
+    /** 只刷新指定页基金的实时净值（分页加载） */
+    data class LoadPageFunds(val funds: List<FundInfo>) : FundListIntent()
+    /** 上拉加载下一页（数据库分页） */
+    object LoadMore : FundListIntent()
     data class SwitchTab(val fundType: Int) : FundListIntent()
     data class SortData(val data: MutableList<FundInfo>) : FundListIntent()
     data class DeleteFund(val fundCode: String, val fundType: Int = 0) : FundListIntent()
@@ -302,6 +350,9 @@ sealed class FundListIntent {
 sealed class FundListUiState {
 
     data class InitSuccess(val resData: MutableList<FundInfo>?) : FundListUiState()
+    /** 数据库分页加载的下一页数据；hasMore 表示是否还有更多 */
+    data class LoadMoreSuccess(val resData: MutableList<FundInfo>, val hasMore: Boolean) : FundListUiState()
+    object LoadMoreError : FundListUiState()
     data class LoadError(val error: Throwable) : FundListUiState()
     data class LoadFinish(val code: Int) : FundListUiState()
     data class LoadSuccess(val resData: FundInfo, val fundType: Int = 0) : FundListUiState()
